@@ -17,16 +17,6 @@
       "type": "url",
       "url": "https://shelly-api-docs.mcp.shelly.link/mcp"
     },
-    "shelly-docker-custom": {
-      "command": "docker",
-      "args": [
-        "run",
-        "-i",
-        "--rm",
-        "-e", "SHELLY_API_KEY=${SHELLY_API_KEY}",
-        "mslavov/shelly-mcp:latest"
-      ]
-    },
     "home-assistant": {
       "command": "/Users/phschw/.local/bin/uvx",
       "args": ["--python", "3.14", "ha-mcp@latest"],
