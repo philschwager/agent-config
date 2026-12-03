@@ -3,9 +3,10 @@ name: psk:home-assistant
 description: >
   Manage a live Home Assistant instance and its configuration via the home-assistant (ha-mcp) MCP server.
   Use when creating/editing/debugging automations, scripts, scenes, dashboards, helpers, or YAML config;
-  checking system health, logs, or updates; or backing up/restoring HA. Auto-triggers on Home Assistant work
-  and also runs explicitly with: status | backup | automate | dashboard | audit.
-argument-hint: "[status|backup|automate|dashboard|audit]"
+  checking system health, logs, or updates; backing up/restoring HA; or exporting the setup to files for git.
+  Auto-triggers on Home Assistant work and also runs explicitly with:
+  status | backup | automate | dashboard | audit | export.
+argument-hint: "[status|backup|automate|dashboard|audit|export]"
 ---
 
 # Home Assistant Management
@@ -59,6 +60,7 @@ Discover → Plan → Backup → Change → Validate → Verify
 | `automate` | Create/edit/debug automations, scripts, scenes | `ha_config_set_automation` / `_script` / `_scene`, `ha_get_automation_traces`, `ha_eval_template` |
 | `dashboard` | Create/edit Lovelace dashboards | `ha_config_set_dashboard`, `ha_config_get_dashboard`, `ha_config_list_dashboard_resources` |
 | `audit` | Read-only review flagging anti-patterns & improvements | `ha_get_overview`, `ha_config_get_automation`, `ha_search` + best-practices skill |
+| `export` | Snapshot the setup as YAML files in the project, for git history | `scripts/export_ha.py` (bundled with this skill) |
 
 When invoked with no argument, run `status`.
 
@@ -86,11 +88,37 @@ Apply **Rule 0** (read `dashboard-guide.md` / `dashboard-cards.md`), then lifecy
 prioritized list of anti-patterns and improvement opportunities. Offer to fix items via `automate` only after
 the user chooses.
 
+### export
+Read-only on Home Assistant; it only writes files in the current project. Use it when the user wants the setup
+stored in git, and offer it after a successful `automate` or `dashboard` change in a project that already has
+an `export/` directory, so the change lands in history.
+
+1. **Find the script.** It is `scripts/export_ha.py` in this skill's base directory. If only `SKILL.md` was
+   synced into the project, fetch it once into the project's `scripts/` directory:
+   `gh api "repos/philschwager/agent-config/contents/.claude/skills/psk:home-assistant/scripts/export_ha.py"
+   -H "Accept: application/vnd.github.raw" > scripts/export_ha.py`
+2. **Run it from the project root:** `uv run <script> [output-dir]`. It needs `HASS_TOKEN` in the environment
+   and takes the URL from `HASS_URL` or the project's `.mcp.json`. The output directory defaults to `export/`
+   and is rebuilt on every run, so items deleted in HA disappear from the export too. If the token is missing,
+   ask the user to set it — never read it from a file or print it.
+3. **Check before anything is committed.** Scan the output for secrets (tokens, passwords, API keys, webhook
+   ids, e-mail addresses, coordinates) and report what you find. Show the user a summary of what changed
+   (`git status` / `git diff --stat` on the output directory).
+4. **Commit and push only when the user asks**, and only to a private repository — check the remote's
+   visibility first. If the project is not a git repository yet, say so instead of initialising one unasked.
+
+What it writes: every dashboard's full config, one file per automation, script and scene, the `input_*` /
+counter / timer / schedule / zone helpers, the area, floor, label and entity registries, and the list of
+installed integrations. What it cannot read: integration credentials and options, device pairings, and helpers
+created as integrations (template, group, …). The export is a change history, not a restore point — `backup`
+remains the way to recover the system. Never write exported files back into HA; changes still go through the
+config API tools.
+
 ## Hard rules
 
 - **Never** edit `.storage/` files or hand-write raw YAML — use the config API tools.
 - Prefer `entity_id` (or `device_ieee` for ZHA) over `device_id`.
-- `audit` is read-only; never mutate during an audit.
+- `audit` is read-only; never mutate during an audit. `export` never changes Home Assistant.
 - Destructive or batch changes: back up first and state the plan back to the user before proceeding.
 - For exact native-construct / automation-mode / refactoring rules → read the MCP skill (Rule 0). Don't guess
   from memory; HA changes monthly.
