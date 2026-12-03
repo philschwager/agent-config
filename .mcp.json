@@ -29,7 +29,7 @@
     },
     "home-assistant": {
       "command": "/Users/phschw/.local/bin/uvx",
-      "args": ["--python", "3.13", "ha-mcp@latest"],
+      "args": ["--python", "3.14", "ha-mcp@latest"],
       "env": {
         "HOMEASSISTANT_URL": "http://192.168.11.117:8123",
         "HOMEASSISTANT_TOKEN": "${HASS_TOKEN}"
